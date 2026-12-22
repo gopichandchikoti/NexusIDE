@@ -8,6 +8,7 @@ export const LIMITS = {
   maxSearchResults: 500,
   maxSearchLineChars: 300,
   maxZipEntries: 600,
+  maxZipBytes: 25_000_000,
   maxZipExpandedBytes: 25_000_000,
   maxConsoleMessages: 500,
   maxConsoleChars: 4_000,

@@ -17,7 +17,7 @@ import {
   saveChanges,
   wipeAllData,
 } from './workspaceRepo';
-import { exportZip, importZip } from './zip';
+import { exportZip, importZip, inflateUpTo } from './zip';
 
 function ws(files: Record<string, string>): FsState {
   const r = fromEntries(Object.entries(files).map(([path, content]) => ({ path, kind: 'file' as const, content })));
@@ -258,6 +258,21 @@ describe('zip', () => {
       });
     }
   );
+
+  it('stops inflating an entry at the limit instead of unpacking it whole', async () => {
+    const source = new JSZip();
+    source.file('zeros.txt', new Uint8Array(3_000_000));
+    const zip = await JSZip.loadAsync(await source.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }));
+    const entry = zip.files['zeros.txt'];
+    if (!entry) throw new Error('fixture entry missing');
+    expect(await inflateUpTo(entry, 2_999_999)).toBeNull();
+    expect((await inflateUpTo(entry, 3_000_000))?.length).toBe(3_000_000);
+  });
+
+  it('refuses an oversized archive before reading it', async () => {
+    const r = await importZip(new Uint8Array(LIMITS.maxZipBytes + 1));
+    expect(!r.ok && r.error.code).toBe('ZIP_TOO_LARGE');
+  });
 
   it('rejects non-zip data, too many entries, and zip bombs', async () => {
     const notZip = await importZip(new Uint8Array([1, 2, 3, 4]));
