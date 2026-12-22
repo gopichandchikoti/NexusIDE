@@ -48,6 +48,7 @@ const BASE_OPTIONS: Monaco.editor.IStandaloneEditorConstructionOptions = {
   insertSpaces: true,
   scrollBeyondLastLine: false,
   renderWhitespace: 'selection',
+  renderFinalNewline: 'on', // Linux defaults to a dimmed last line number that fails WCAG AA contrast
   padding: { top: 12, bottom: 12 },
   bracketPairColorization: { enabled: true },
   accessibilitySupport: 'auto',
