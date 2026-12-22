@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { ORIGIN, expect, shot, startCanary } from '../lib.mjs';
 import {
   consoleText,
@@ -13,6 +14,21 @@ import {
   waitForEditor,
   waitForSandboxText,
 } from '../app.mjs';
+
+/** Another site (127.0.0.1 is not localhost) that frames sandbox.html without a sandbox and asks it to run code. */
+async function startHostilePage() {
+  const server = createServer((_req, res) => {
+    res.setHeader('content-type', 'text/html');
+    res.end(`<iframe id="f" src="${ORIGIN}/sandbox.html"></iframe><script>
+      window.got = [];
+      onmessage = e => got.push(e.data);
+      const html = '<script>parent.postMessage({ ran: self.origin }, "*")<' + '/script>';
+      f.onload = () => f.contentWindow.postMessage({ source: 'nexus-host', type: 'run-document', html }, '*');
+    </script>`);
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  return { url: `http://127.0.0.1:${server.address().port}/`, close: () => server.close() };
+}
 
 const ATTEMPT = `
 const violations = [];
@@ -411,6 +427,31 @@ export async function run({ fresh, report }) {
         await context.close();
       }
       return `${out.join('; ')}. The frame ends on a browser error page (host CSP frame-src 'self') and the watchdog ends the run. Residual: the browser may still dial the target before refusing (DNS/TCP side channel); the sandbox holds no secrets.`;
+    }
+  );
+
+  await report.check(
+    'S-11',
+    'Isolation',
+    'Another site that frames sandbox.html without the sandbox attribute cannot run code in the app origin',
+    async () => {
+      const context = await fresh();
+      const page = await context.newPage();
+      // A real server: the browser refuses to frame a local address from a page that Playwright itself made up.
+      const evil = await startHostilePage();
+      try {
+        await page.goto(evil.url);
+        await page.waitForTimeout(1500);
+        const frame = page.frames().find(f => f.url().startsWith(`${ORIGIN}/sandbox.html`));
+        const framedOrigin = await frame?.evaluate(() => self.origin);
+        expect(framedOrigin === ORIGIN, `the attack was not set up: framed origin is ${framedOrigin}`);
+        const got = await page.evaluate(() => JSON.stringify(window.got));
+        expect(got === '[]', `the hostile page got an answer: ${got}`);
+        return 'sandbox.html was framed in the app origin, sent nothing and ran nothing';
+      } finally {
+        evil.close();
+        await context.close();
+      }
     }
   );
 }
