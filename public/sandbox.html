@@ -20,6 +20,9 @@
  */
 (function () {
   'use strict';
+  // Run only in the opaque origin that the iframe `sandbox` attribute gives. Framed by another site without it, this
+  // page would share the app's origin, and that site could run code there and read the saved workspace.
+  if (self.origin !== 'null') return;
   var worker = null;
 
   function toHost(message) {

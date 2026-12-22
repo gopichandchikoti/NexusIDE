@@ -1,4 +1,4 @@
-import { Suspense, lazy, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { pathOf } from '@/domain/fs';
 import { languageForPath } from '@/domain/languages';
 import { useEditorStore } from '@/store/editorStore';
@@ -25,10 +25,35 @@ function Crumb() {
   );
 }
 
+function EditorLoading({ onShow }: { readonly onShow: () => void }) {
+  useEffect(onShow, [onShow]);
+  return (
+    <div className="editor__loading">
+      <Spinner label="Loading editor" /> Loading editor…
+    </div>
+  );
+}
+
+/** The editor focuses itself when it opens, unless the user moved to another control while it was still loading. */
+function useLateFocus() {
+  const focusedAtStart = useRef<Element | null>(null);
+  const onLoading = useCallback(() => {
+    focusedAtStart.current = document.activeElement;
+  }, []);
+  const mayTakeFocus = useCallback(() => {
+    const before = focusedAtStart.current;
+    focusedAtStart.current = null;
+    const now = document.activeElement;
+    return !before || now === before || now === document.body;
+  }, []);
+  return { onLoading, mayTakeFocus };
+}
+
 export function EditorArea() {
   const active = useEditorStore(s => s.active);
   // A fresh lazy() each retry: React caches a rejected import inside the previous one.
   const [Monaco, setMonaco] = useState(loadEditor);
+  const { onLoading, mayTakeFocus } = useLateFocus();
   return (
     <section className="editor" aria-label="Editor">
       <Tabs />
@@ -36,14 +61,8 @@ export function EditorArea() {
       <div className="editor__body" id={EDITOR_PANEL_ID} role="tabpanel">
         {active ? (
           <ChunkBoundary what="The editor" onRetry={() => setMonaco(loadEditor)}>
-            <Suspense
-              fallback={
-                <div className="editor__loading">
-                  <Spinner label="Loading editor" /> Loading editor…
-                </div>
-              }
-            >
-              <Monaco />
+            <Suspense fallback={<EditorLoading onShow={onLoading} />}>
+              <Monaco mayTakeFocus={mayTakeFocus} />
             </Suspense>
           </ChunkBoundary>
         ) : (

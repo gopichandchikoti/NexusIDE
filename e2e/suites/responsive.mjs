@@ -257,6 +257,40 @@ export async function run({ fresh, report }) {
       return out.join(', ');
     }
   );
+
+  await report.check(
+    'A-10',
+    'Keyboard',
+    'The editor takes focus when it opens, but not from a control the user moved to while it was loading',
+    async () => {
+      const focusAfterLoad = async moveAway => {
+        const context = await fresh({ serviceWorkers: 'block' });
+        const page = await openApp(context);
+        await seedWorkspace(page, { 'a.ts': 'a' });
+        let release;
+        const held = new Promise(resolve => (release = resolve));
+        await page.route(/MonacoView-.*\.js/, async route => {
+          await held;
+          await route.continue();
+        });
+        await page.getByRole('treeitem', { name: 'a.ts' }).focus();
+        await page.keyboard.press('Enter');
+        await page.locator('.editor__loading').waitFor();
+        if (moveAway) await page.getByRole('button', { name: 'Settings' }).focus();
+        release();
+        await page.locator('.monaco-editor .view-lines').waitFor();
+        await page.waitForTimeout(300);
+        const label = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
+        await context.close();
+        return label;
+      };
+      const stayed = await focusAfterLoad(false);
+      expect(stayed.startsWith('Code editor'), `focus after opening a file: ${stayed}`);
+      const moved = await focusAfterLoad(true);
+      expect(moved === 'Settings', `the late editor took focus from Settings: ${moved}`);
+      return 'editor focused after opening; focus kept on Settings when the user moved there first';
+    }
+  );
 }
 
 export { openFileFromTree };

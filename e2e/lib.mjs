@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-export const PORT = 4173;
+export const PORT = Number(process.env.E2E_PORT ?? 4173);
 export const ORIGIN = `http://localhost:${PORT}`;
 export const SHOTS = join(ROOT, 'docs', 'screenshots');
 
@@ -58,13 +58,26 @@ export async function startCanary() {
   return { seen, url: `http://localhost:${port}`, close: () => server.close() };
 }
 
-/** Microsoft Edge by default (what the recorded results use). E2E_CHANNEL=chromium uses Playwright's own Chromium (CI). */
+/**
+ * Microsoft Edge by default (what the recorded results use). E2E_CHANNEL=chromium uses Playwright's own full Chromium
+ * (CI). Not the headless shell: that one runs the sandboxed frame on the app's thread, so a looping preview hangs both.
+ */
 export const BROWSER_CHANNEL = process.env.E2E_CHANNEL ?? 'msedge';
-export const launchOptions =
-  BROWSER_CHANNEL === 'chromium' ? { headless: true } : { channel: BROWSER_CHANNEL, headless: true };
+export const launchOptions = { channel: BROWSER_CHANNEL, headless: true };
 
 export async function launchEdge() {
   return chromium.launch(launchOptions);
+}
+
+/** No single check may take longer than this; without a limit one frozen page stalls the whole run. */
+const CHECK_LIMIT_MS = 180_000;
+
+function withDeadline(work) {
+  let timer;
+  const limit = new Promise((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(`no result within ${CHECK_LIMIT_MS / 1000}s`)), CHECK_LIMIT_MS);
+  });
+  return Promise.race([work, limit]).finally(() => clearTimeout(timer));
 }
 
 /** Records results as { id, area, name, result, evidence } so they can be written into docs/TEST_REPORT.md. */
@@ -76,7 +89,7 @@ export class Report {
   async check(id, area, name, fn) {
     const started = Date.now();
     try {
-      const evidence = await fn();
+      const evidence = await withDeadline(fn());
       this.rows.push({ id, area, name, result: 'PASS', evidence: String(evidence ?? ''), ms: Date.now() - started });
       console.log(`  PASS ${id} ${name}`);
     } catch (error) {
