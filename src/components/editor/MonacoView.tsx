@@ -55,7 +55,12 @@ const BASE_OPTIONS: Monaco.editor.IStandaloneEditorConstructionOptions = {
   fixedOverflowWidgets: true,
 };
 
-export default function MonacoView() {
+interface MonacoViewProps {
+  /** Asked each time a file is shown, before the editor focuses itself */
+  readonly mayTakeFocus: () => boolean;
+}
+
+export default function MonacoView({ mayTakeFocus }: MonacoViewProps) {
   const host = useRef<HTMLDivElement>(null);
   const editorRef = useRef<Monaco.editor.IStandaloneCodeEditor | null>(null);
   const viewStates = useRef(new Map<string, Monaco.editor.ICodeEditorViewState | null>());
@@ -99,8 +104,8 @@ export default function MonacoView() {
     shownId.current = model ? active : null;
     const saved = active ? viewStates.current.get(active) : null;
     if (saved) editor.restoreViewState(saved);
-    if (model) editor.focus();
-  }, [active, structure, tabSize]);
+    if (model && mayTakeFocus()) editor.focus();
+  }, [active, structure, tabSize, mayTakeFocus]);
 
   useEffect(() => {
     editorRef.current?.updateOptions(options);
