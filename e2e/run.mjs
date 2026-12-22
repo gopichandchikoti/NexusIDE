@@ -1,7 +1,7 @@
 // Runs the browser test suites against the production build served by `vite preview`, using the installed Microsoft Edge.
 // Usage: pnpm run build && pnpm run e2e [core|security|resilience|responsive ...]
 import { join } from 'node:path';
-import { Report, ROOT, launchEdge, startPreview } from './lib.mjs';
+import { BROWSER_CHANNEL, Report, ROOT, launchEdge, startPreview } from './lib.mjs';
 
 const SUITES = ['core', 'security', 'resilience', 'responsive'];
 const wanted = process.argv.slice(2).filter(a => SUITES.includes(a));
@@ -10,7 +10,7 @@ const selected = wanted.length ? wanted : SUITES;
 const server = await startPreview();
 const browser = await launchEdge();
 const report = new Report(
-  `Edge ${browser.version()} (headless, Playwright ${(await import('playwright-core/package.json', { with: { type: 'json' } })).default.version})`
+  `${BROWSER_CHANNEL} ${browser.version()} (headless, Playwright ${(await import('playwright-core/package.json', { with: { type: 'json' } })).default.version})`
 );
 
 /** Every check gets its own incognito-like context: empty IndexedDB and localStorage. */
