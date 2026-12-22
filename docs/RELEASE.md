@@ -46,27 +46,31 @@ The app is static, but **the headers matter**; without them the sandbox and offl
    tested here). It sets the app CSP (`script-src 'self' 'wasm-unsafe-eval'`, `frame-src 'self'`), `nosniff`, no referrer,
    `COOP: same-origin`, `Permissions-Policy`; gives `/sandbox.html` its own strict CSP and
    `Cache-Control: public, max-age=31536000, immutable`; and `/sw.js` `Cache-Control: no-cache`.
-3. On a host that ignores `_headers`, set the same headers by hand (nginx `add_header` or equivalent). `/sandbox.html` must be
+   Vercel ignores that file; `vercel.json` sends the same headers there.
+3. On any other host, set the same headers by hand (nginx `add_header` or equivalent). `/sandbox.html` must be
    cacheable for a year: its URL carries a content hash (`?v=...`), and offline Run depends on the browser keeping it.
 4. `.js` must be served as `text/javascript`. The build contains no `.wasm` file (checked); `'wasm-unsafe-eval'` in the CSP
    is allowed but unused.
 
-Not verified: any real host, any CDN, any nginx configuration, and `_headers` being honoured by a hosting provider.
+Verified locally on 2026-12-21: a page preview runs with no console errors behind the exact headers in `vercel.json`. Not
+verified: any nginx configuration, and `_headers` being honoured by a hosting provider.
 
 What is enforced without the headers: `index.html` and `sandbox.html` each carry their Content-Security-Policy as a `<meta>`
 tag (checked by `verify-dist`), and `index.html` has `<meta name="referrer" content="no-referrer">`. What needs the real
-headers: `X-Content-Type-Options`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, and the year-long immutable cache of
+headers: `frame-ancestors`, `X-Content-Type-Options`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, and the year-long immutable cache of
 `/sandbox.html` (offline Run depends on that cache). `pnpm preview` adds only the immutable `/sandbox.html` header
 (`vite.config.ts`); the rest of `_headers` was never exercised as real HTTP headers.
 
 ## Rollback
 
-There is no deployment, so there is nothing to roll back yet. For a future one: keep the previous `dist/` directory (or the
-previous commit and rebuild); the service worker version is a content hash, so redeploying an older `dist/` makes returning
+The live site is on Vercel, which builds each push to `main`. To go back, promote the previous deployment in Vercel, or
+revert the commit; the service worker version is a content hash, so redeploying an older `dist/` makes returning
 visitors fetch it on next load and offer the "Reload" toast. User data lives in the browser (IndexedDB database `nexuside`
 v1) and is not touched by a deploy; a future schema change would need a migration (none exists in 1.0.0).
 
-## Verification of this build
+## Verification of the 1.0.0 build (2026-11-05)
+
+Historical. `TEST_REPORT.md` holds the latest results.
 
 | Step | Result |
 |---|---|
@@ -83,11 +87,3 @@ Limits of that evidence:
   in the copy.
 * Browser tests ran on Edge only, headless, on a development PC. See `KNOWN_LIMITATIONS.md` for everything not tested
   (real phones, screen readers, Firefox, Safari, low-end hardware).
-* `.github/workflows/ci.yml` was **not run**; there is no remote. Each command it contains was run locally.
-
-## Git state
-
-The repository contains only its initial commit. All NexusIDE v1.0 work is uncommitted in the working tree, because the working
-rules say to commit only when the owner asks. The commit gates listed in the specification's milestones were therefore not
-performed. Suggested first commit once approved: `git add -A` (the `.gitignore` excludes `node_modules`, `dist`, `coverage`)
-then `git commit -m "feat: NexusIDE v1.0"`.

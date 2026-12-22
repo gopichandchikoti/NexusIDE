@@ -161,8 +161,9 @@ Events carry a run id; late messages from a destroyed sandbox are ignored.
 | Opens popups, navigates the app, downloads | sandbox flags omit popups/top-navigation/downloads | S-01 |
 | Spins the CPU | console programs: Worker + timeout; previews: heartbeat watchdog + frame isolation | S-04, S-05 |
 | Floods output | source cap, batching, memoised rows | S-06 |
+| Another site frames `sandbox.html` without the `sandbox` attribute, to run code in the app's own origin | the loader stops unless its origin is opaque; `frame-ancestors 'self'` header | S-11 |
 | Forges messages to the host | `event.source` check + schema validation + prototype-safe dispatch | unit tests, S-07 |
-| Malicious ZIP: zip-slip, absolute path, zip bomb, binary, `node_modules` | path validation, entry and expanded-size caps, UTF-8 check | unit tests, S-09 |
+| Malicious ZIP: zip-slip, absolute path, zip bomb, binary, `node_modules` | path validation, archive, entry and expanded-size caps (unpacking stops at the cap), UTF-8 check | unit tests, S-09 |
 | XSS in the app shell | no `dangerouslySetInnerHTML`; production CSP `script-src 'self'` (no inline); only own-origin assets | E-01, A-* run under the CSP |
 | Secrets in the client bundle | there are none: no accounts, no API keys, no telemetry; `.env.example` lists no variables | `verify-dist` |
 
@@ -190,8 +191,9 @@ Events carry a run id; late messages from a destroyed sandbox are ignored.
 
 ## 11. External API contracts
 
-None. There is no backend. Hosting prerequisites are static files plus the headers in `public/_headers` (applies as-is
-on Netlify/Cloudflare Pages; translate for nginx/Apache). `vite.config.ts` also injects the app CSP as a `<meta>` so a
+None. There is no backend. Hosting prerequisites are static files plus the security headers, which are written twice: in
+`vercel.json` for Vercel (the live host, which ignores `_headers`) and in `public/_headers` for Netlify/Cloudflare Pages.
+A unit test keeps both equal to `src/runtime/csp.ts`. Translate them for nginx/Apache. `vite.config.ts` also injects the app CSP as a `<meta>` so a
 host that cannot set headers is still protected (the sandbox keeps its own meta CSP).
 
 ## 12. Offline behaviour
