@@ -380,7 +380,9 @@ export async function run({ fresh, report }) {
       const bomb = Object.fromEntries(Array.from({ length: 40 }, (_, i) => [`f${i}.txt`, big]));
       await importZip(page, 'bomb.zip', await makeZip(bomb));
       await page.locator('.toast', { hasText: '25 MB' }).waitFor({ timeout: 20_000 });
-      await importZip(page, 'bin.zip', await makeZip({ 'node_modules/x/index.js': 'x', 'ok.txt': 'fine' }));
+      await importZip(page, 'bin.zip', await makeZip({ 'node_modules/x/index.js': 'x', 'ok.txt': 'fine' }), {
+        replaces: true,
+      });
       await page.getByRole('treeitem', { name: 'ok.txt' }).waitFor();
       const names = (await page.getByRole('tree').getByRole('treeitem').allTextContents()).map(t => t.trim());
       expect(!names.includes('node_modules') && !names.includes('keep.txt'), `tree: ${names}`);

@@ -110,12 +110,12 @@ export function makeZip(files) {
   return zip.generateAsync({ type: 'nodebuffer' });
 }
 
-export async function importZip(page, name, buffer) {
+/** `replaces`: the workspace has files and the archive is valid, so the app asks before replacing them. */
+export async function importZip(page, name, buffer, { replaces = false } = {}) {
   const chooser = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Import ZIP' }).first().click();
   await (await chooser).setFiles({ name, mimeType: 'application/zip', buffer });
-  const confirm = page.getByRole('button', { name: 'Replace with ZIP' });
-  if (await confirm.isVisible({ timeout: 1500 }).catch(() => false)) await confirm.click();
+  if (replaces) await page.getByRole('button', { name: 'Replace with ZIP' }).click();
 }
 
 export function sandboxFrame(page) {
