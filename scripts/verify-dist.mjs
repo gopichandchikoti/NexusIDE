@@ -41,7 +41,7 @@ check(
 check(!files.some(f => f.endsWith('.map')), 'no source maps are shipped');
 check(!files.some(f => /(^|\/)\.env/.test(f)), 'no .env file is shipped');
 
-const index = text('index.html');
+const index = text('index.html').replaceAll('&#39;', "'"); // Vite escapes the quotes in the CSP attribute
 check(
   /http-equiv="Content-Security-Policy"/.test(index) && /script-src 'self'/.test(index),
   'index.html carries the app CSP (script-src self)'
